@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
 
 // Requires a valid "Authorization: Bearer <token>" header
 export function requireAuth(req, res, next) {
@@ -11,7 +10,7 @@ export function requireAuth(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     req.user = { id: payload.sub, role: payload.role };
     next();
   } catch {

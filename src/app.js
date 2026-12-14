@@ -8,6 +8,12 @@ import noteRoutes from './routes/notes.js';
 // Create the Express application
 const app = express();
 
+// When deployed behind a proxy (Render, Heroku, nginx...), set TRUST_PROXY=1
+// so rate limiting sees each client's real IP instead of the proxy's.
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
+
 // Security middleware
 app.use(helmet());
 

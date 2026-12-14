@@ -13,6 +13,7 @@ const router = Router();
 const signToken = (user) =>
   jwt.sign({ role: user.role }, process.env.JWT_SECRET, {
     subject: user.id,
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
@@ -24,7 +25,6 @@ const publicUser = ({ id, email, name, role, created_at }) => ({
   created_at,
 });
 
-// POST /api/auth/signup
 // POST /api/auth/signup
 router.post(
   '/signup',

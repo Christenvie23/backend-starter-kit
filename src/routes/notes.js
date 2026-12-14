@@ -14,7 +14,7 @@ const router = Router();
 router.use(requireAuth); // every route below is protected
 
 // GET /api/notes
-router.get('/:id', validateParams(noteIdSchema), async (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
       'SELECT * FROM notes WHERE user_id = $1 ORDER BY created_at DESC',
@@ -27,7 +27,7 @@ router.get('/:id', validateParams(noteIdSchema), async (req, res, next) => {
 });
 
 // GET /api/notes/:id
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', validateParams(noteIdSchema), async (req, res, next) => {
   try {
     const { rows } = await query(
       'SELECT * FROM notes WHERE id = $1 AND user_id = $2',

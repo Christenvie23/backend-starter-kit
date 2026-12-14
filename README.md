@@ -19,6 +19,9 @@ Clone it, configure your environment, and use it as the foundation for your next
 - Security headers with Helmet.
 - CORS configuration.
 - Centralized error handling.
+- Request validation with Zod (body and URL params).
+- Rate limiting on signup and login.
+- Automated tests (Node's built-in test runner + Supertest).
 - Database schema initialization.
 
 ## Technology Stack
@@ -33,6 +36,9 @@ Clone it, configure your environment, and use it as the foundation for your next
 | JSON Web Token (`jsonwebtoken`) | Authentication |
 | Helmet | HTTP security headers |
 | CORS | Cross-origin request configuration |
+| Zod | Request validation |
+| express-rate-limit | Signup/login rate limiting |
+| Supertest | HTTP integration tests |
 
 ## Project Structure
 
@@ -41,15 +47,26 @@ backend-starter-kit/
 │
 ├── src/
 │   ├── middleware/
-│   │   └── auth.js
+│   │   ├── auth.js          # requireAuth, requireRole
+│   │   ├── rateLimit.js     # signup/login limiters
+│   │   └── validate.js      # validateBody, validateParams
 │   │
 │   ├── routes/
 │   │   ├── auth.js
-│   │   └── notes.js
+│   │   └── notes.js         # template resource
 │   │
+│   ├── validation/
+│   │   ├── authSchemas.js
+│   │   └── noteSchemas.js
+│   │
+│   ├── app.js               # Express app (exported for tests)
+│   ├── server.js            # starts the server
 │   ├── db.js
-│   ├── initDb.js
-│   └── server.js
+│   └── initDb.js
+│
+├── tests/
+│   ├── app.test.js
+│   └── notes.test.js
 │
 ├── .env.example
 ├── .gitignore
@@ -104,6 +121,9 @@ JWT_SECRET=your-long-random-secret
 JWT_EXPIRES_IN=7d
 
 CORS_ORIGIN=http://127.0.0.1:5500,http://localhost:5173
+
+# Optional: set to 1 when deployed behind a reverse proxy (Render, Heroku, nginx)
+# TRUST_PROXY=1
 ```
 
 **Important:**
@@ -113,6 +133,7 @@ CORS_ORIGIN=http://127.0.0.1:5500,http://localhost:5173
 - Set `DB_SSL=true` when using a hosted database that requires SSL. Configure certificate verification according to your database provider.
 - Add your frontend's origin to `CORS_ORIGIN`.
 - Never commit your `.env` file or share your credentials.
+- Behind a reverse proxy, set `TRUST_PROXY=1` so rate limiting uses each client's real IP.
 
 ### 4. Initialize the database
 
@@ -293,6 +314,20 @@ const notes = await notesResponse.json();
 
 Make sure your frontend's address is included in `CORS_ORIGIN`.
 
+## Testing
+
+Tests run against a **separate** test database so they never touch your development data.
+
+1. Create a database for tests (for example `backend_starter_test`) and run the schema against it.
+2. Create `.env.test` with `DATABASE_URL` pointing at that test database, plus `DB_SSL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and `RATE_LIMIT_DISABLED=true` (the limiters would otherwise block the many signup calls the tests make).
+3. Run:
+
+```bash
+npm test
+```
+
+The suite covers validation, JWT handling, signup/login, the notes CRUD flow, and that one user cannot access another user's notes.
+
 ## Adding a New Resource
 
 The notes module serves as a template for adding other resources such as projects, tasks, bookings, or products.
@@ -333,13 +368,13 @@ Rename it to:
 src/routes/projects.js
 ```
 
-Adapt the SQL queries, fields, and response names to your new resource.
+Adapt the SQL queries, fields, and response names to your new resource. Also copy `src/validation/noteSchemas.js` and adapt the schemas.
 
 Keep user ownership checks in every query that accesses user-owned records.
 
 ### 3. Register the route
 
-In `src/server.js`:
+In `src/app.js`:
 
 ```javascript
 import projectRoutes from './routes/projects.js';
@@ -396,15 +431,16 @@ The starter includes several foundational security measures:
 - Role-based middleware restricts administrative access.
 - Database queries use parameterized values.
 - User-owned records are filtered by authenticated user ID.
+- Request bodies and URL parameters are validated with Zod.
+- Signup and login are rate limited.
+- JWTs are signed and verified with an explicit algorithm (HS256).
 - Helmet adds security-related HTTP headers.
 - CORS controls which browser origins can access the API.
 - Environment variables keep credentials outside the source code.
 
 This is a development foundation, not a fully production-hardened authentication platform. Before deploying a real application, review and implement additional protections such as:
 
-- Request validation and sanitization.
-- Login rate limiting and abuse protection.
-- Automated tests.
+- Stronger abuse protection (account lockout, a shared rate-limit store such as Redis if you run multiple instances).
 - Production database SSL and certificate verification.
 - Secure token storage and lifecycle management.
 - Password reset and account recovery.
@@ -418,10 +454,8 @@ Planned enhancements:
 - Refresh-token management.
 - Forgot-password and password-reset workflows.
 - File uploads.
-- Request validation using Zod.
-- Login rate limiting.
 - Docker support.
-- Automated integration and unit tests.
+- Continuous integration (run `npm test` on every push).
 
 ## License
 
