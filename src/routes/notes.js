@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-
+import { validateBody, validateParams } from '../middleware/validate.js';
+import {
+  createNoteSchema,
+  updateNoteSchema,
+  noteIdSchema,
+} from '../validation/noteSchemas.js';
 // COPY THIS FILE for each new resource (projects, tasks, bookings...).
 // Every query filters by user_id, which is your own version of Row Level Security.
 
@@ -9,7 +14,7 @@ const router = Router();
 router.use(requireAuth); // every route below is protected
 
 // GET /api/notes
-router.get('/', async (req, res, next) => {
+router.get('/:id', validateParams(noteIdSchema), async (req, res, next) => {
   try {
     const { rows } = await query(
       'SELECT * FROM notes WHERE user_id = $1 ORDER BY created_at DESC',
@@ -36,11 +41,9 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/notes
-router.post('/', async (req, res, next) => {
+router.post('/', validateBody(createNoteSchema), async (req, res, next) => {
   try {
-    const title = String(req.body.title || '').trim();
-    const body = String(req.body.body || '');
-    if (!title) return res.status(400).json({ error: 'Title is required' });
+    const { title, body } = req.body;
 
     const { rows } = await query(
       'INSERT INTO notes (user_id, title, body) VALUES ($1, $2, $3) RETURNING *',
@@ -53,11 +56,14 @@ router.post('/', async (req, res, next) => {
 });
 
 // PUT /api/notes/:id
-router.put('/:id', async (req, res, next) => {
+router.put(
+  '/:id',
+  validateParams(noteIdSchema),
+  validateBody(updateNoteSchema),
+  async (req, res, next) => {
   try {
-    const title = req.body.title !== undefined ? String(req.body.title).trim() : null;
-    const body = req.body.body !== undefined ? String(req.body.body) : null;
-    if (title === '') return res.status(400).json({ error: 'Title cannot be empty' });
+    const title = req.body.title !== undefined ? req.body.title : null;
+    const body = req.body.body !== undefined ? req.body.body : null;
 
     const { rows } = await query(
       `UPDATE notes
@@ -76,7 +82,7 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // DELETE /api/notes/:id
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', validateParams(noteIdSchema), async (req, res, next) => {
   try {
     const { rowCount } = await query(
       'DELETE FROM notes WHERE id = $1 AND user_id = $2',

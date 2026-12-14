@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
 
 // Requires a valid "Authorization: Bearer <token>" header
 export function requireAuth(req, res, next) {
